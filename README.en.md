@@ -10,7 +10,7 @@ It helps choose an access point when a strong signal still produces unreliable w
 
 - **On-demand operation:** no scheduled tests, no idle test process, and no page polling while idle.
 - **All visible candidates:** deduplicates BSSIDs, includes weak signals, and keeps the original connection as a baseline.
-- **Website measurements:** supports Google, Baidu, or a custom HTTPS domain; records success rate and HTML download time for the current test.
+- **Website measurements:** supports manually entering any HTTPS domain/URL directly at the top of the page (omitting `https://` is auto-completed, and starting a test automatically saves it as the next default), with quick presets for Google, Baidu, and Cloudflare; records success rate and HTML download time for the current test.
 - **Local recovery protection:** worker and guard processes run on the router and continue if SSH or the browser disconnects. Errors, timeouts, and cancellation trigger an attempt to restore the original BSSID.
 - **Explicit final selection:** finishing a test does not automatically leave the router on the recommended AP. A separate confirmation is required.
 - **Persistent connection history:** tracks normal connections, explicit user selections, and test connections separately. Refreshing the page and automatic restoration do not inflate normal connection counts.
@@ -51,7 +51,7 @@ See the [deployment, update, backup, rollback, and troubleshooting guide](docs/D
 The current LuCI application uses Chinese labels; their meanings are explained below.
 
 1. Connect to the target Wi-Fi once through the vendor's administration page so its authentication settings are saved.
-2. When the network becomes unreliable, click **扫描并逐个实测** (Scan and test each BSSID), then confirm.
+2. When the network becomes unreliable, enter the target URL at the top of the page (such as `baidu.com` or a full `https://` URL, or pick a preset), click **扫描并逐个实测** (Scan and test each BSSID), and confirm. A newly entered URL is automatically saved as the default for future tests.
 3. Wait for all candidates to finish, or click **停止测试并恢复原连接** (Stop testing and restore the original connection). Defaults are three website requests per candidate and an eight-second timeout per request.
 4. The router first attempts to restore the original connection. The page displays test rankings, recorded normal connection counts, and the recommendation.
 5. Click **确认连接** (Confirm connection) beside a candidate and confirm again to make the final switch.
@@ -70,7 +70,7 @@ See [architecture, counting definitions, ranking, and limitations](docs/ARCHITEC
 
 The project includes a LuCI page, permission-controlled RPC, a one-shot test process, local recovery protection, event-driven connection accounting, deployment tooling, and tests.
 
-There are **105 Lua checks** and **17 deployment/release tooling tests**. They cover full candidate planning, ranking, count deduplication, authentication, process failures, timeouts, cancellation, failed recovery, explicit selection, and recovery after restart. The LuCI page and normal test/restore/confirm workflow have been validated on the device listed above. Failure recovery is primarily checked with simulated devices; this does not establish coverage of every hardware fault.
+There are **113 Lua checks** and **17 deployment/release tooling tests**. They cover URL normalization and validation, full candidate planning, ranking, count deduplication, authentication, process failures, timeouts, cancellation, failed recovery, explicit selection, and recovery after restart. The LuCI page and normal test/restore/confirm workflow have been validated on the device listed above. Failure recovery is primarily checked with simulated devices; this does not establish coverage of every hardware fault.
 
 - [Deliverables, requirement mapping, and validation boundaries](docs/PROJECT_RESULTS.md) (Chinese)
 - [Local tests and optional live-router acceptance tests](docs/TESTING.md) (Chinese)
@@ -96,7 +96,7 @@ python3 scripts/build_release.py --check
 python3 scripts/build_release.py
 ```
 
-The output is `dist/router-netquality-2.1.0.tar.gz` and its `.sha256` file. The archive includes source, documentation, tests, the MIT license, and source checksums; it excludes router runtime data. It is a source release, not a firmware image or an ipk package. Extract it and follow the deployment instructions.
+The output is `dist/router-netquality-2.2.0.tar.gz` and its `.sha256` file. The archive includes source, documentation, tests, the MIT license, and source checksums; it excludes router runtime data. It is a source release, not a firmware image or an ipk package. Extract it and follow the deployment instructions.
 
 This project uses the [MIT License](LICENSE).
 

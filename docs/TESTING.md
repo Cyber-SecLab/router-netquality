@@ -13,7 +13,7 @@ LUA_PATH='./root/usr/lib/lua/?.lua;;' lua tests/connections.lua
 LUA_PATH='./root/usr/lib/lua/?.lua;;' lua tests/worker.lua
 ```
 
-预期分别为 38、12、23、32 项，总计 105 项。模拟设备使用合成 SSID、MAC 和测试字符串，不代表真实用户网络。
+预期分别为 46、12、23、32 项，总计 113 项。模拟设备使用合成 SSID、MAC 和测试字符串，不代表真实用户网络。
 
 `tests/worker.lua` 会模拟无法关联的 AP、保护缺失、进程异常、阶段超时、取消、认证、身份变化、恢复失败、最终选择及重启恢复。模拟不能替代驱动、硬件和供电故障的实际验证。
 
@@ -27,7 +27,7 @@ python3 scripts/build_release.py --check
 
 这里使用文档示例地址和模拟 SSH 传输，不修改真实路由器。`--dry-run` 不运行 SSH。工具测试应验证首次安装、已有配置保留、活跃任务拒绝、路径冲突拒绝和发布排除规则。
 
-当前共有 17 项 Python 工具测试，与上述 105 项应用 Lua 检查分开统计。
+当前共有 17 项 Python 工具测试，与上述 113 项应用 Lua 检查分开统计。
 
 如果安装了 Node.js，可以额外检查 JavaScript 语法：
 

@@ -92,7 +92,7 @@ Use the address, port, and HTTPS settings configured for your router's LuCI serv
 
 Deployment restarts rpcd, so existing management sessions may require a new login. If the menu is missing, first force-refresh the page; do not restart Wi-Fi just to refresh the menu.
 
-Defaults are Google, three requests per BSSID, and an eight-second timeout per request. You can select Baidu or a custom HTTPS domain URL. **A full test starts only after you click and confirm the scan.**
+Defaults are Google, three requests per BSSID, and an eight-second timeout per request. You can manually enter any HTTPS domain/URL directly at the top of the page (`https://` is auto-completed and the new URL is automatically saved as the next default when starting a test), or choose the Google, Baidu, or Cloudflare preset. **A full test starts only after you click and confirm the scan.**
 
 The current page uses Chinese labels:
 

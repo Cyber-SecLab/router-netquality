@@ -83,11 +83,12 @@ try{
  const counterAfter=await api('status');
  if(counterBefore.job_id===counterAfter.job_id&&counterBefore.connection.bssid===counterAfter.connection.bssid&&JSON.stringify(counterBefore.connection_totals)!==JSON.stringify(counterAfter.connection_totals))throw new Error('Refresh inflated connection counts');
  console.log('PASS: manual-only page loads, all-BSSID scope, persistent history visible, repeated refresh does not inflate counts');
+ await evaluate('(()=>{const el=document.getElementById("netquality-url");el.value="www.baidu.com";el.dispatchEvent(new Event("input"));})()');
  await evaluate('document.getElementById("netquality-scan").click()');
- await waitFor(()=>evaluate('document.body.innerText.includes("开始扫描并逐个实测？")'));
+ await waitFor(()=>evaluate('document.body.innerText.includes("开始扫描并逐个实测？")&&document.body.innerText.includes("https://www.baidu.com/")'));
  await evaluate('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="取消").click()');
  if((await api('status')).busy)throw new Error('Cancelling scan dialog started a job');
- console.log('PASS: scan requires explicit confirmation; cancelling starts no job or BSSID switching');
+ console.log('PASS: scan shows normalized manual URL and requires explicit confirmation; cancelling starts no job');
  async function save(config){await evaluate(`(()=>{const c=${JSON.stringify(config)};for(const k in c)document.getElementById('netquality-'+k).value=String(c[k]);document.getElementById('netquality-save').click();})()`);await waitFor(async()=>{const s=await api('status');return Object.keys(config).every(k=>s.config[k]===config[k]);});}
  await save({...original.config,url:'https://www.baidu.com/'});await save(original.config);
  console.log('PASS: target/settings save without launching a scan or website request');

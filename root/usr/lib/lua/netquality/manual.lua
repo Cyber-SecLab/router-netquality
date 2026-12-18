@@ -15,7 +15,7 @@ function M.valid_mac(s)
     return type(s)=="string" and s:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$")~=nil
 end
 function M.publish(s)
-    s.updated_at=os.time();s.version="2.1.0"
+    s.updated_at=os.time();s.version="2.2.0"
     -- Recovery must still run if the temporary filesystem cannot accept a
     -- progress update. The private recovery checkpoint was written first.
     return rt.write(M.status_file,s)
@@ -147,7 +147,7 @@ function M.public_status(config)
     local recording_error
     local s=M.state();s.config={url=config.url,timeout=config.timeout,sample_count=config.sample_count}
     s.scope=s.scope or (s.job_id and "legacy_limited" or "all")
-    s.version="2.1.0"
+    s.version="2.2.0"
     s.busy=M.busy();s.recovery_pending=fs.access(M.recovery) and true or false
     if not s.busy and not M.terminal(s.phase) and s.phase~="idle" then s.phase="failed";s.message="上次任务已停止，可查看结果或重试" end
     if not s.busy then

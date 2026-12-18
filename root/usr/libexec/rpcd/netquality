@@ -6,10 +6,16 @@ local rt=require "netquality.runtime"
 local manual=require "netquality.manual"
 local core=require "netquality.core"
 local fs=require "nixio.fs"
-local methods={status={},scan={},check={},cancel={},recover={},
+local methods={status={},scan={url=""},check={url=""},cancel={},recover={},
     select={job_id="",bssid=""},
     configure={url="",timeout=32,sample_count=32}}
 if arg[1]=="list" then print((json.stringify(methods):gsub(":%[%]",":{}")));return end
+local function save_config(validated)
+    local c=require("uci").cursor()
+    for k,v in pairs(validated) do c:set("netquality","main",k,type(v)=="boolean" and (v and "1" or "0") or tostring(v)) end
+    if not c:save("netquality") or not c:commit("netquality") then return nil,"保存配置失败" end
+    return true
+end
 local function run()
     if arg[1]~="call" or not methods[arg[2]] then return {error="未知操作"} end
     local input=json.parse(io.read("*a") or "")
@@ -30,14 +36,28 @@ local function run()
         nextconfig.enabled=false;nextconfig.autostart=false;nextconfig.max_candidates=0
         local validated,why=core.validate(nextconfig)
         if not validated then return {error=why} end
-        local c=require("uci").cursor()
-        for k,v in pairs(validated) do c:set("netquality","main",k,type(v)=="boolean" and (v and "1" or "0") or tostring(v)) end
-        if not c:save("netquality") or not c:commit("netquality") then return {error="保存配置失败"} end
-        return {ok=true}
+        local saved,serr=save_config(validated)
+        if not saved then return {error=serr} end
+        return {ok=true,url=validated.url}
     elseif arg[2]=="cancel" then
         if not manual.busy() then return {error="当前没有任务"} end
         rt.write(manual.cancel_file,{at=os.time()})
         return {ok=true}
+    end
+    if (arg[2]=="scan" or arg[2]=="check") and input.url~=nil then
+        if manual.busy() then return {error="已有测试或恢复任务正在执行"} end
+        if fs.access(manual.recovery) then return {error="上次连接尚未确认恢复，请先点击恢复原连接或确认连接已测试的候选"} end
+        local nextconfig={}
+        for k,v in pairs(config) do nextconfig[k]=v end
+        nextconfig.url=input.url
+        nextconfig.enabled=false;nextconfig.autostart=false;nextconfig.max_candidates=0
+        local validated,why=core.validate(nextconfig)
+        if not validated then return {error=why} end
+        if validated.url~=config.url then
+            local saved,serr=save_config(validated)
+            if not saved then return {error=serr} end
+        end
+        config=validated
     end
     local kinds={scan="sweep",check="check",select="select",recover="recover"}
     local result,why=manual.start(kinds[arg[2]],config,input)

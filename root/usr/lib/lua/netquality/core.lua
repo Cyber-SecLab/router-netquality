@@ -5,6 +5,35 @@ M.defaults = {enabled=false, autostart=false, url="https://www.google.com/",
     interval=30, timeout=8, failures=3, slow_ms=3000, scan_interval=600,
     max_candidates=0, sample_count=3}
 
+function M.normalize_url(raw)
+    if type(raw) ~= "string" or raw:find("%c") then
+        return nil, "请输入有效的 HTTPS 网址（最多 512 字符）"
+    end
+    local url = raw:match("^ *(.-) *$")
+    if url == "" or url:find("%s") then
+        return nil, "请输入有效的 HTTPS 网址（最多 512 字符）"
+    end
+    if url:match("^[Hh][Tt][Tt][Pp][Ss]://") then
+        url = "https://" .. url:sub(9)
+    elseif not url:find("://", 1, true) then
+        url = "https://" .. url
+    end
+    local host, tail = url:match("^https://([%w%.%-]+)(.*)$")
+    if not host or not host:find("%.") or host:match("^%.") or host:match("%.$") or
+        host:match("^%-") or host:match("%-$") or host:find("..", 1, true) or
+        (tail ~= "" and tail:sub(1,1) ~= "/") or tail:find("#", 1, true) then
+        return nil, "网址须为有效域名（HTTPS，可省略 https://），不支持端口、账号或片段"
+    end
+    if host:match("^%d+%.%d+%.%d+%.%d+$") then return nil, "检测目标请使用网站域名" end
+    host = host:lower()
+    if tail == "" then tail = "/" end
+    url = "https://" .. host .. tail
+    if #url > 512 then
+        return nil, "请输入有效的 HTTPS 网址（最多 512 字符）"
+    end
+    return url
+end
+
 function M.validate(c)
     if type(c) ~= "table" then return nil, "配置格式错误" end
     local out = {}
@@ -12,16 +41,8 @@ function M.validate(c)
         if type(c[k]) ~= "boolean" then return nil, "启停设置格式错误" end
         out[k] = c[k]
     end
-    local url = c.url
-    if type(url) ~= "string" or #url > 512 or url:find("[%s%c]") then
-        return nil, "请输入有效的 HTTPS 网址（最多 512 字符）"
-    end
-    local host, tail = url:match("^https://([%w%.%-]+)(.*)$")
-    if not host or not host:find("%.") or host:match("^%.") or host:match("%.$") or
-        (tail ~= "" and tail:sub(1,1) ~= "/") or tail:find("#", 1, true) then
-        return nil, "网址须以 https:// 开头，使用域名，不支持端口、账号或片段"
-    end
-    if host:match("^%d+%.%d+%.%d+%.%d+$") then return nil, "检测目标请使用网站域名" end
+    local url, why = M.normalize_url(c.url)
+    if not url then return nil, why end
     out.url = url
     local bounds = {interval={15,3600}, timeout={3,30}, failures={2,10},
         slow_ms={500,30000}, scan_interval={120,3600},max_candidates={0,256},sample_count={1,5}}

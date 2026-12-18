@@ -12,8 +12,10 @@ end
 local c=config()
 check(core.validate(c)~=nil,"default settings")
 c.url="https://www.baidu.com/"; check(core.validate(c)~=nil,"Baidu target")
+c.url="baidu.com"; local norm=core.validate(c); check(norm and norm.url=="https://baidu.com/","bare domain normalized to HTTPS")
+c.url="  HTTPS://Example.COM/Path?a=1  "; norm=core.validate(c); check(norm and norm.url=="https://example.com/Path?a=1","trim whitespace, lowercase scheme/host, preserve path case")
 c.url="https://example.com/path?q=a&b='$(touch%20/tmp/no)'"; check(core.validate(c)~=nil,"HTTPS path is data")
-for _,url in ipairs({"http://example.com/","https://user:pass@example.com/","https://127.0.0.1/","https://example.com:443/","https://example.com/#fragment","https://example.com/\nother","--url https://example.com/"}) do
+for _,url in ipairs({"","   ","http://example.com/","https://user:pass@example.com/","https://127.0.0.1/","127.0.0.1","https://example.com:443/","example.com:8080","https://example.com/#fragment","https://example.com/\nother","--url https://example.com/","-bad.example.com","bad..example.com"}) do
     c.url=url; check(not core.validate(c),"reject URL: "..url)
 end
 c=config();c.interval=15;c.timeout=30;check(not core.validate(c),"reject overlapping timeout")
