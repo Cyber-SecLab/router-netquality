@@ -1,0 +1,31 @@
+# Local build output and real-router data
+/dist/
+/.local/
+/deployment-manifest.json
+/netquality-deploy.tar.gz
+/browser-page.txt
+/luci-overview.png
+/*verification.json
+/network-config-verification.json
+
+# Never commit router runtime data, backups or credentials
+/root/etc/netquality/
+*.key
+*.pem
+*.pcap
+*.pcapng
+*.tar.gz
+*.tar.gz.sha256
+*.zip
+recovery.json
+last-profile.json
+last-result.json
+manual-status.json
+connections.json
+history.json
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.DS_Store

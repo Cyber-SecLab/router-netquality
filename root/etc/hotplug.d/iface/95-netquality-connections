@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 LaoZ (SecLab)
+[ "$INTERFACE" = "wwan" ] || exit 0
+case "$ACTION" in
+    ifup|ifdown|ifupdate)
+        # Do not delay netifd or the repeater while recording local state.
+        /usr/bin/lua /usr/libexec/netquality-track >/dev/null 2>&1 &
+        ;;
+esac

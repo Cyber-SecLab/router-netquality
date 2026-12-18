@@ -1,0 +1,48 @@
+#!/usr/bin/lua
+-- SPDX-License-Identifier: MIT
+-- Copyright (c) 2026 LaoZ (SecLab)
+local json=require "luci.jsonc"
+local rt=require "netquality.runtime"
+local manual=require "netquality.manual"
+local core=require "netquality.core"
+local fs=require "nixio.fs"
+local methods={status={},scan={},check={},cancel={},recover={},
+    select={job_id="",bssid=""},
+    configure={url="",timeout=32,sample_count=32}}
+if arg[1]=="list" then print((json.stringify(methods):gsub(":%[%]",":{}")));return end
+local function run()
+    if arg[1]~="call" or not methods[arg[2]] then return {error="未知操作"} end
+    local input=json.parse(io.read("*a") or "")
+    if type(input)~="table" then return {error="参数格式错误"} end
+    input.ubus_rpc_session=nil
+    for k,v in pairs(input) do
+        if methods[arg[2]][k]==nil or type(v)~=type(methods[arg[2]][k]) then return {error="参数不合法"} end
+    end
+    rt.prepare()
+    local config,err=rt.config()
+    if not config then return {error=err} end
+    if arg[2]=="status" then return manual.public_status(config)
+    elseif arg[2]=="configure" then
+        if manual.busy() then return {error="任务执行中，暂不能更改测试设置"} end
+        local nextconfig={}
+        for k,v in pairs(config) do nextconfig[k]=v end
+        for k,v in pairs(input) do nextconfig[k]=v end
+        nextconfig.enabled=false;nextconfig.autostart=false;nextconfig.max_candidates=0
+        local validated,why=core.validate(nextconfig)
+        if not validated then return {error=why} end
+        local c=require("uci").cursor()
+        for k,v in pairs(validated) do c:set("netquality","main",k,type(v)=="boolean" and (v and "1" or "0") or tostring(v)) end
+        if not c:save("netquality") or not c:commit("netquality") then return {error="保存配置失败"} end
+        return {ok=true}
+    elseif arg[2]=="cancel" then
+        if not manual.busy() then return {error="当前没有任务"} end
+        rt.write(manual.cancel_file,{at=os.time()})
+        return {ok=true}
+    end
+    local kinds={scan="sweep",check="check",select="select",recover="recover"}
+    local result,why=manual.start(kinds[arg[2]],config,input)
+    return result or {error=why}
+end
+local ok,res=pcall(run)
+if not ok then rt.command("logger -t netquality "..rt.quote(tostring(res))) end
+print(json.stringify(ok and res or {error="本机任务启动失败，请查看系统日志"}))

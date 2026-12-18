@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 LaoZ (SecLab)
+config monitor 'main'
+	option enabled '0'
+	option autostart '0'
+	option url 'https://www.google.com/'
+	option interval '30'
+	option timeout '8'
+	option failures '3'
+	option slow_ms '3000'
+	option scan_interval '600'
+	option max_candidates '0'
+	option sample_count '3'

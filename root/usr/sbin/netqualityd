@@ -1,0 +1,7 @@
+#!/usr/bin/lua
+-- SPDX-License-Identifier: MIT
+-- Copyright (c) 2026 LaoZ (SecLab)
+local jobs=require "netquality.jobs"
+if arg[1]=="worker" then jobs.worker()
+elseif arg[1]=="guard" then jobs.guard()
+else io.stderr:write("Use the LuCI page to start a one-shot job.\n"); os.exit(1) end

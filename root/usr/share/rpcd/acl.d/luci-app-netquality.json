@@ -1,0 +1,7 @@
+{
+  "luci-app-netquality": {
+    "description": "On-demand BSSID testing with local recovery and explicit final selection",
+    "read": {"ubus": {"netquality": ["status"]}},
+    "write": {"ubus": {"netquality": ["configure", "check", "scan", "cancel", "recover", "select"]}}
+  }
+}
