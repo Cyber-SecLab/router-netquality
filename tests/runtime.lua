@@ -41,4 +41,16 @@ check(q=="'https://example.com/a'\\''$(id)'",'shell metacharacters remain quoted
 rt.ubus=function() return {survey={{ssid='wanted',bssid='one',signal=-60},{ssid='other',bssid='two',signal=-20},{ssid='',bssid='hidden',signal=-30}}} end
 local candidates=rt.scan('wanted',false)
 check(#candidates==1 and candidates[1].bssid=='one','never suggest unrelated or hidden SSIDs')
+local fs=package.loaded['nixio.fs']
+fs.readfile=function(path)
+ if path=='/proc/uptime' then return '123.45 999.00\n' end
+ if path=='/proc/sys/kernel/random/boot_id' then return '01234567-89ab-cdef-0123-456789abcdef\n' end
+end
+check(rt.monotime()==123.45,'task clock reads kernel uptime rather than civil time')
+check(rt.boot_id()=='01234567-89ab-cdef-0123-456789abcdef','boot identity separates monotonic clock epochs')
+fs.readfile=function()return nil end
+package.loaded['nixio']={sysinfo=function()return {uptime=456}end}
+check(rt.monotime()==456,'sysinfo uptime provides a non-wall-clock fallback')
+package.loaded['nixio']={sysinfo=function()return {}end}
+check(not pcall(rt.monotime),'unavailable monotonic clock never falls back to system date')
 print('PASS: '..n..' runtime checks')

@@ -2,9 +2,19 @@
 
 [简体中文](README.md) | **English**
 
+**Current version: 2.2.1**
+
 A LuCI tool for GL.iNet's vendor OpenWrt firmware: **manually scan all visible BSSIDs of the same Wi-Fi network, connect to each one to test a website, restore the original connection, then let the user confirm the final switch.**
 
 It helps choose an access point when a strong signal still produces unreliable web access. Measuring an unconnected AP's Internet quality requires connecting to it, so this tool tests actual connections instead of ranking candidates by RSSI alone.
+
+## What's new in 2.2.1
+
+- Stage, overall-job, and association waits use uptime-based deadlines to avoid false timeouts when NTP corrects the system clock. Boot identifiers keep deadlines from different boots separate.
+- Task failure details are separate from RPC errors, allowing the page to render results and controls after a failed test. Legacy timeout records are clearly labeled.
+- Actual elapsed execution time is displayed. Genuine timeouts, cancellation, and worker failures still trigger local recovery protection.
+
+After updating, force-refresh the page and log back into LuCI if needed. Previous failures remain as history; a new scan still requires manual confirmation. No router reboot is needed. See the [changelog](CHANGELOG.md) (Chinese).
 
 ## Features
 
@@ -70,7 +80,7 @@ See [architecture, counting definitions, ranking, and limitations](docs/ARCHITEC
 
 The project includes a LuCI page, permission-controlled RPC, a one-shot test process, local recovery protection, event-driven connection accounting, deployment tooling, and tests.
 
-There are **113 Lua checks** and **17 deployment/release tooling tests**. They cover URL normalization and validation, full candidate planning, ranking, count deduplication, authentication, process failures, timeouts, cancellation, failed recovery, explicit selection, and recovery after restart. The LuCI page and normal test/restore/confirm workflow have been validated on the device listed above. Failure recovery is primarily checked with simulated devices; this does not establish coverage of every hardware fault.
+There are **129 Lua checks** and **17 deployment/release tooling tests**. They cover URL normalization and validation, full candidate planning, ranking, count deduplication, authentication, process failures, timeouts, cancellation, failed recovery, explicit selection, and recovery after restart. The LuCI page and normal test/restore/confirm workflow have been validated on the device listed above. Failure recovery is primarily checked with simulated devices; this does not establish coverage of every hardware fault.
 
 - [Deliverables, requirement mapping, and validation boundaries](docs/PROJECT_RESULTS.md) (Chinese)
 - [Local tests and optional live-router acceptance tests](docs/TESTING.md) (Chinese)
@@ -96,7 +106,7 @@ python3 scripts/build_release.py --check
 python3 scripts/build_release.py
 ```
 
-The output is `dist/router-netquality-2.2.0.tar.gz` and its `.sha256` file. The archive includes source, documentation, tests, the MIT license, and source checksums; it excludes router runtime data. It is a source release, not a firmware image or an ipk package. Extract it and follow the deployment instructions.
+The output is `dist/router-netquality-2.2.1.tar.gz` and its `.sha256` file. The archive includes source, documentation, tests, the MIT license, and source checksums; it excludes router runtime data. It is a source release, not a firmware image or an ipk package. Extract it and follow the deployment instructions.
 
 This project uses the [MIT License](LICENSE).
 

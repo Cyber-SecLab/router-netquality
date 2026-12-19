@@ -107,6 +107,8 @@ The current page uses Chinese labels:
 
 ## 5. Updates and private backups
 
+After upgrading from 2.2.0 or earlier to 2.2.1, force-refresh the browser and log back into LuCI if needed. Updating does not rerun previous jobs. Earlier failures remain as history, with legacy timeout records labeled on the page. Start a new job manually to use uptime-based deadlines; no router reboot is required.
+
 Finish the current test, or use **停止测试并恢复原连接** (Stop testing and restore the original connection). If recovery has not succeeded, resolve it before replacing the running application.
 
 Then run the same deployment command from the new version's source directory:
@@ -168,6 +170,8 @@ logread -e netquality
 ```
 
 - `Required GL.iNet repeater API is missing`: the firmware does not meet the vendor API dependency. Installing an ordinary LuCI package does not solve this.
+- A previous stage-timeout message remains after an update: completed job results are retained; this does not mean the job is still running. Version 2.2.1 uses uptime-based deadlines to avoid false timeouts during NTP corrections. Refresh the page and manually start a new test to replace the previous result.
+- `task_error` in a status response describes a task failure and should be displayed normally. Only an interface-level `error` is treated as a failed call. A genuine stage or overall-job timeout still makes the guard attempt to restore the original connection.
 - `busy` / `pending`: a job or queued request exists. Finish or cancel it through the page first.
 - `recovery`: restoration of the original connection has not been confirmed. Use the page's recovery entry point first.
 - `Refusing unowned existing file`: a path exists but is not owned by the installation manifest. Check its origin and back it up rather than forcing an overwrite.

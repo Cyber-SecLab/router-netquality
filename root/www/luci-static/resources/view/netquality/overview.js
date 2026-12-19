@@ -128,7 +128,9 @@ return view.extend({
    E('p',{},'原 BSSID：'+(s.original_bssid||'暂无')+(s.total?'　进度：'+(s.index||0)+'/'+s.total:'')),
    E('p',{},s.kind==='check'?'本次只检测当前连接。':(s.scope==='legacy_limited'?'这批结果来自旧版限量测试。下次手动扫描将测试全部可见的同名 BSSID。':(s.detected_total!=null?'本次扫描发现 '+s.detected_total+' 个 BSSID；计划测试 '+s.total+' 个（含原连接基线）。':'扫描范围：全部可见的同名 BSSID'))),
    E('p',{},'开始：'+when(s.started_at)+'　完成：'+when(s.finished_at)),
-   E('p',{},s.error?'任务说明：'+s.error:''),E('p',{},s.statistics_error||''),
+   E('p',{},typeof s.duration_seconds==='number'?'本次实际耗时：'+Math.round(s.duration_seconds)+' 秒（按开机运行时长计时）':''),
+   E('p',{},s.legacy_timeout?'这是更新前的超时记录；修复已更新，重新手动启动后将使用新的计时逻辑。':''),
+   E('p',{},s.task_error?'任务说明：'+s.task_error:''),E('p',{},s.statistics_error||''),
    E('p',{},s.phase==='selected'?'已确认连接：'+(s.selected_bssid||conn.bssid||'未知'):(s.recommended_bssid?'本次推荐：'+s.recommended_bssid+'（仍需你确认，未自动留在此 AP）':'尚无足够的成功实测可供推荐'))
   );
   var rows=Array.isArray(s.results)?s.results.slice():[];

@@ -50,9 +50,9 @@ class ReleaseTests(unittest.TestCase):
             self.assertTrue(checksum.exists())
             with tarfile.open(archive) as tar:
                 names = tar.getnames()
-                self.assertIn('router-netquality-2.2.0/LICENSE', names)
-                self.assertIn('router-netquality-2.2.0/root/usr/share/netquality/LICENSE', names)
-                self.assertIn('router-netquality-2.2.0/SOURCE-SHA256SUMS', names)
+                self.assertIn('router-netquality-2.2.1/LICENSE', names)
+                self.assertIn('router-netquality-2.2.1/root/usr/share/netquality/LICENSE', names)
+                self.assertIn('router-netquality-2.2.1/SOURCE-SHA256SUMS', names)
                 for member in tar:
                     self.assertEqual((member.uid, member.gid, member.mtime), (0, 0, 0))
                     self.assertFalse(member.name.startswith('/'))

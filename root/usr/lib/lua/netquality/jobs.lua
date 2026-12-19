@@ -9,7 +9,15 @@ local nixio=require "nixio"
 local connections=require "netquality.connections"
 
 local function phase(s,name,message)
-    s.phase=name;s.message=message;s.deadline=os.time()+75;manual.publish(s)
+    s.phase=name;s.message=message;s.deadline=os.time()+75
+    s.deadline_mono=rt.monotime()+75;manual.publish(s)
+end
+local function finish(s)
+    s.finished_at=os.time();s.finished_mono=rt.monotime()
+    s.duration_seconds=nil
+    if s.started_mono and s.clock_boot_id==rt.boot_id() then
+        s.duration_seconds=math.max(0,s.finished_mono-s.started_mono)
+    end
 end
 local function worker_info()
     local v=rt.ubus("service","list",{name="netquality"})
@@ -71,7 +79,7 @@ function M.worker()
             local row=measure(config,profile,profile.bssid,s)
             connections.decorate({row},profile.ssid)
             s.results={row};s.recommended_bssid=core.best(s.results)
-            s.connection=rt.connection();s.finished_at=os.time()
+            s.connection=rt.connection();finish(s)
             phase(s,"done","当前连接的一次性检测完成，没有后台定时检测")
             rt.write("/etc/netquality/last-result.json",s)
             manual.release();return
@@ -84,7 +92,7 @@ function M.worker()
             local saved,msg=connections.choice(profile.ssid,job.bssid,s.job_id)
             if not saved then s.statistics_error=msg end
             connections.decorate(s.results,profile.ssid)
-            s.connection=conn;s.finished_at=os.time()
+            s.connection=conn;finish(s)
             s.message=conn.portal and "已连接所选 BSSID，需要你完成网页认证" or "已连接你确认的 BSSID"
             -- Removing the recovery checkpoint commits only the user's explicit
             -- choice. A crash before this point makes the guard restore.
@@ -96,7 +104,8 @@ function M.worker()
         s.candidates=candidates;s.scan_at=os.time()
         local plan,detected=core.plan(candidates,profile.bssid)
         s.detected_total=detected;s.total=#plan;s.scope="all";s.results={}
-        s.hard_deadline=os.time()+#plan*(config.sample_count*(config.timeout+12)+70)+120
+        local budget=#plan*(config.sample_count*(config.timeout+12)+70)+120
+        s.hard_deadline=os.time()+budget;s.hard_deadline_mono=rt.monotime()+budget
         manual.publish(s)
         for i,ap in ipairs(plan) do
             if manual.cancelled() then break end
@@ -145,7 +154,7 @@ function M.restore(checkpoint,s)
         if conn then break end
         nixio.nanosleep(2)
     end
-    s.connection=conn or rt.connection();s.finished_at=os.time()
+    s.connection=conn or rt.connection();finish(s)
     connections.sync(s.connection)
     connections.decorate(s.results,checkpoint.profile.ssid)
     if conn then
@@ -165,20 +174,32 @@ function M.guard()
     if not checkpoint then return end
     local id=checkpoint.job_id
     rt.write(rt.dir.."/guard-"..id,{ready=true})
-    local started=os.time()
+    local started=rt.monotime()
+    local boot=rt.boot_id()
     while fs.access(manual.recovery) do
         local s=manual.state()
         local worker=worker_info()
         local cancel=manual.cancelled()
-        local expired=os.time()>(s.deadline or started+75) or os.time()>(s.hard_deadline or started+900)
-        local exited=not worker.running and os.time()-started>=4
-        if cancel or expired or exited or s.phase=="awaiting_restore" then
+        local now=rt.monotime()
+        local valid_clock=s.job_id==id and s.clock_boot_id==boot and
+            type(s.deadline_mono)=="number" and type(s.hard_deadline_mono)=="number"
+        local stage_expired=valid_clock and now>s.deadline_mono
+        local total_expired=valid_clock and now>s.hard_deadline_mono
+        local invalid_clock=not valid_clock and now-started>=4
+        local exited=not worker.running and now-started>=4
+        if cancel or stage_expired or total_expired or invalid_clock or exited or s.phase=="awaiting_restore" then
             -- No recovery and test operations can run concurrently: terminate
             -- only our registered worker before touching the repeater again.
             if worker.running and worker.pid then nixio.kill(worker.pid,nixio.const.SIGTERM);nixio.nanosleep(1) end
             if not fs.access(manual.recovery) then break end
             s=manual.state();s.cancelled=cancel and true or s.cancelled
-            if expired then s.error="测试阶段超时，保护进程已接管" end
+            if stage_expired then s.error="测试阶段超时（按开机运行时长计时），保护进程已接管"
+            elseif total_expired then s.error="整轮测试超过总时限，保护进程已接管"
+            elseif invalid_clock then s.error=s.error or "启动标识或任务计时信息已失效，保护进程恢复原连接" end
+            if s.job_id~=id then
+                s.job_id=id;s.results={};s.recommended_bssid=nil
+                s.ssid=checkpoint.profile.ssid;s.original_bssid=checkpoint.profile.bssid
+            end
             M.restore(checkpoint,s);break
         end
         nixio.nanosleep(1)

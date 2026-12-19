@@ -15,7 +15,7 @@ function M.valid_mac(s)
     return type(s)=="string" and s:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$")~=nil
 end
 function M.publish(s)
-    s.updated_at=os.time();s.version="2.2.0"
+    s.updated_at=os.time();s.updated_mono=rt.monotime();s.version="2.2.1"
     -- Recovery must still run if the temporary filesystem cannot accept a
     -- progress update. The private recovery checkpoint was written first.
     return rt.write(M.status_file,s)
@@ -64,9 +64,9 @@ function M.connect(profile,bssid)
 end
 function M.wait_connected(profile,bssid,seconds,ignore_cancel)
     local last={}
-    local deadline=os.time()+seconds
+    local deadline=rt.monotime()+seconds
     for _=1,seconds do
-        if os.time()>deadline then break end
+        if rt.monotime()>deadline then break end
         if not ignore_cancel and M.cancelled() then return nil,"已请求停止测试" end
         last=rt.connection()
         if last.bssid and last.bssid:lower()==bssid:lower() and last.state=="connected" and
@@ -86,7 +86,8 @@ end
 function M.busy()
     if rt.running() then return true end
     local s=M.state()
-    return fs.access(rt.dir.."/request.lock") and os.time()-(s.updated_at or 0)<15 or false
+    return fs.access(rt.dir.."/request.lock") and s.clock_boot_id==rt.boot_id() and
+        s.updated_mono and rt.monotime()-s.updated_mono<15 or false
 end
 function M.start(kind,config,input)
     rt.prepare()
@@ -96,6 +97,8 @@ function M.start(kind,config,input)
     if kind=="recover" then
         if not recovery then return nil,"没有待恢复的连接" end
         local s=M.state();s.phase="queued";s.message="已请求本机恢复原连接";s.deadline=os.time()+120
+        s.job_id=recovery.job_id;s.clock_boot_id=rt.boot_id()
+        s.started_mono=rt.monotime();s.deadline_mono=s.started_mono+120;s.hard_deadline_mono=s.started_mono+180
         M.publish(s);rt.command("/etc/init.d/netquality start")
         return {ok=true,job_id=recovery.job_id}
     end
@@ -107,7 +110,9 @@ function M.start(kind,config,input)
     connections.observe(rt.connection())
     local old=M.state()
     if kind=="select" then
-        if not input or input.job_id~=old.job_id or os.time()-(old.finished_at or 0)>1800 then return nil,"测试结果已过期，请重新扫描实测" end
+        local age=os.time()-(old.finished_at or 0)
+        if old.clock_boot_id==rt.boot_id() and old.finished_mono then age=rt.monotime()-old.finished_mono end
+        if not input or input.job_id~=old.job_id or age>1800 then return nil,"测试结果已过期，请重新扫描实测" end
         local valid=false
         for _,r in ipairs(old.results or {}) do if r.bssid==input.bssid then valid=true end end
         if not valid or not M.valid_mac(input.bssid) or profile.ssid~=old.ssid then return nil,"候选不属于本次测试网络" end
@@ -122,6 +127,8 @@ function M.start(kind,config,input)
     -- Scanning determines the actual size of an all-BSSID plan. Until then,
     -- only allow enough time to scan/start; the worker extends this deadline.
     s.hard_deadline=os.time()+180
+    s.clock_boot_id=rt.boot_id();s.started_mono=rt.monotime()
+    s.deadline_mono=s.started_mono+75;s.hard_deadline_mono=s.started_mono+180
     if kind=="select" then s.selected_bssid=input.bssid end
     if kind=="select" then
         s.recommended_bssid=old.recommended_bssid or require("netquality.core").best(old.results)
@@ -146,9 +153,17 @@ end
 function M.public_status(config)
     local recording_error
     local s=M.state();s.config={url=config.url,timeout=config.timeout,sample_count=config.sample_count}
+    s.legacy_timeout=s.job_id and not s.started_mono and s.phase=="failed" and
+        type(s.error)=="string" and s.error:find("超时",1,true)~=nil or false
+    -- "error" is reserved for an RPC failure. A completed failed task is
+    -- normal status data and must not prevent the page from rendering.
+    s.task_error=s.error;s.error=nil
     s.scope=s.scope or (s.job_id and "legacy_limited" or "all")
-    s.version="2.2.0"
+    s.version="2.2.1"
     s.busy=M.busy();s.recovery_pending=fs.access(M.recovery) and true or false
+    if s.busy and s.started_mono and s.clock_boot_id==rt.boot_id() then
+        s.duration_seconds=math.max(0,rt.monotime()-s.started_mono)
+    end
     if not s.busy and not M.terminal(s.phase) and s.phase~="idle" then s.phase="failed";s.message="上次任务已停止，可查看结果或重试" end
     if not s.busy then
         s.connection=rt.connection()

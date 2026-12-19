@@ -8,6 +8,23 @@ local core=require "netquality.core"
 M.dir="/tmp/netquality"
 M.saved="/etc/netquality/history.json"
 
+-- Civil time may jump when NTP becomes available after Wi-Fi reconnects.
+-- Never use it for active-task durations or watchdog decisions.
+function M.monotime()
+    local raw=fs.readfile("/proc/uptime")
+    local elapsed=raw and tonumber(raw:match("^(%d+%.?%d*)%s"))
+    if not elapsed then
+        local ok,info=pcall(function() return require("nixio").sysinfo() end)
+        elapsed=ok and type(info)=="table" and tonumber(info.uptime) or nil
+    end
+    assert(elapsed and elapsed>=0,"无法读取开机运行时长，未使用系统日期代替安全计时")
+    return elapsed
+end
+function M.boot_id()
+    local raw=fs.readfile("/proc/sys/kernel/random/boot_id")
+    return assert(raw and raw:match("^%s*([%x%-]+)%s*$"),"无法读取启动标识")
+end
+
 function M.quote(s) return "'"..tostring(s):gsub("'","'\\''").."'" end
 function M.command(cmd)
     local p=io.popen(cmd.." 2>/dev/null")
